@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Finlo — Finance Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@400;500;600;700;800&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet" />
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="sidebar-overlay" id="sidebarOverlay" onclick="closeSidebar()"></div>
+
+<aside class="sidebar" id="sidebar">
+  <button class="sidebar-close" onclick="closeSidebar()">✕</button>
+  <div class="sidebar-logo">
+    <div class="logo-mark">
+      <span class="logo-dot"></span>
+      Finlo
+    </div>
+  </div>
+  <nav class="sidebar-nav">
+    <div class="nav-section-label">Overview</div>
+    <button class="nav-item active" onclick="navigate('dashboard', this)">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+      Dashboard
+    </button>
+    <button class="nav-item" onclick="navigate('transactions', this)">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14,2 14,8 20,8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="16" y2="17"/></svg>
+      Transactions
+      <span class="nav-badge" id="txCount">0</span>
+    </button>
+    <div class="nav-section-label">Analysis</div>
+    <button class="nav-item" onclick="navigate('insights', this)">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+      Insights
+    </button>
+    <button class="nav-item" onclick="navigate('budget', this)">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 8v4l3 3"/></svg>
+      Budget
+    </button>
+  </nav>
+  <div class="sidebar-footer">
+    <div class="role-label">Switch Role</div>
+    <select class="role-selector" id="roleSelector" onchange="changeRole(this.value)">
+      <option value="admin">👑 Admin</option>
+      <option value="viewer">👁 Viewer</option>
+    </select>
+    <button class="theme-toggle" onclick="toggleTheme()">
+      <span id="themeLabel">☀️ Light mode</span>
+      <span style="color: var(--text3); font-size: 11px;">toggle</span>
+    </button>
+  </div>
+</aside>
+
+<main class="main">
+  <header class="topbar">
+    <div style="display:flex;align-items:center;gap:12px;">
+      <button class="hamburger" onclick="openSidebar()">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+      </button>
+      <span class="topbar-title" id="topbarTitle">Dashboard</span>
+    </div>
+    <div class="topbar-actions">
+      <span class="role-badge admin" id="roleBadge">Admin</span>
+      <button class="btn btn-ghost btn-sm" onclick="exportData()">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        Export
+      </button>
+      <button class="btn btn-primary btn-sm admin-only" id="addTxBtn" onclick="openModal()">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        Add Transaction
+      </button>
+    </div>
+  </header>
+
+  <div class="page active" id="page-dashboard">
+    <div style="margin-bottom:24px;">
+      <div style="font-size:11px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;color:var(--text3);margin-bottom:4px;" id="dateDisplay"></div>
+      <div style="font-size:28px;font-weight:800;letter-spacing:-0.04em;">Good <span id="greetingTime"></span> <span style="font-family:'Instrument Serif',serif;font-style:italic;color:var(--text2);">👋</span></div>
+    </div>
+
+    <div class="grid-4" style="margin-bottom:24px;">
+      <div class="stat-card balance animate-in">
+        <div class="stat-icon" style="background:rgba(200,245,100,0.12);">💰</div>
+        <div class="stat-label">Total Balance</div>
+        <div class="stat-value" id="statBalance">$0</div>
+        <div class="stat-change up" id="statBalanceChange">↑ 0% this month</div>
+      </div>
+      <div class="stat-card income animate-in" style="animation-delay:0.05s;">
+        <div class="stat-icon" style="background:rgba(74,222,128,0.12);">📈</div>
+        <div class="stat-label">Monthly Income</div>
+        <div class="stat-value" id="statIncome">$0</div>
+        <div class="stat-change up" id="statIncomeChange">↑ 0% vs last month</div>
+      </div>
+      <div class="stat-card expense animate-in" style="animation-delay:0.1s;">
+        <div class="stat-icon" style="background:rgba(255,94,87,0.12);">📉</div>
+        <div class="stat-label">Monthly Expenses</div>
+        <div class="stat-value" id="statExpenses">$0</div>
+        <div class="stat-change down" id="statExpensesChange">↓ 0% vs last month</div>
+      </div>
+      <div class="stat-card savings animate-in" style="animation-delay:0.15s;">
+        <div class="stat-icon" style="background:rgba(167,139,250,0.12);">🎯</div>
+        <div class="stat-label">Savings Rate</div>
+        <div class="stat-value" id="statSavings">0%</div>
+        <div class="stat-change up" id="statSavingsChange">↑ 0% this month</div>
+      </div>
+    </div>
+
+    <div class="grid-2-1" style="margin-bottom:24px;">
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Balance Trend</span>
+          <div style="display:flex;gap:8px;">
+            <button class="btn btn-ghost btn-sm" onclick="setChartPeriod('3m',this)" style="font-size:11px;padding:4px 10px;">3M</button>
+            <button class="btn btn-ghost btn-sm" onclick="setChartPeriod('6m',this)" style="font-size:11px;padding:4px 10px;background:var(--bg4);color:var(--text);" id="activePeriod">6M</button>
+            <button class="btn btn-ghost btn-sm" onclick="setChartPeriod('1y',this)" style="font-size:11px;padding:4px 10px;">1Y</button>
+          </div>
+        </div>
+        <div class="chart-wrap" style="height:220px;">
+          <canvas id="trendChart"></canvas>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Spending by Category</span>
+        </div>
+        <div class="chart-wrap" style="height:180px;margin-bottom:8px;">
+          <canvas id="donutChart"></canvas>
+        </div>
+        <div id="catLegend"></div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Recent Transactions</span>
+          <button class="btn btn-ghost btn-sm" onclick="navigate('transactions', document.querySelector('.nav-item:nth-child(4)'))">View all →</button>
+        </div>
+        <div id="recentTxList"></div>
+      </div>
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Income vs Expenses</span>
+        </div>
+        <div class="chart-wrap" style="height:200px;">
+          <canvas id="barChart"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="page" id="page-transactions">
+    <div class="tx-filters">
+      <input class="tx-search" type="search" placeholder="Search transactions..." id="txSearch" oninput="filterTransactions()" />
+      <select class="filter-select" id="filterType" onchange="filterTransactions()">
+        <option value="">All Types</option>
+        <option value="income">Income</option>
+        <option value="expense">Expense</option>
+      </select>
+      <select class="filter-select" id="filterCategory" onchange="filterTransactions()">
+        <option value="">All Categories</option>
+      </select>
+      <select class="filter-select" id="filterMonth" onchange="filterTransactions()">
+        <option value="">All Months</option>
+      </select>
+      <select class="filter-select" id="sortBy" onchange="filterTransactions()">
+        <option value="date-desc">Newest First</option>
+        <option value="date-asc">Oldest First</option>
+        <option value="amount-desc">Highest Amount</option>
+        <option value="amount-asc">Lowest Amount</option>
+      </select>
+    </div>
+    <div class="card" style="padding:0;overflow:hidden;">
+      <table class="tx-table">
+        <thead>
+          <tr>
+            <th onclick="setSortColumn('date')">Date ↕</th>
+            <th onclick="setSortColumn('description')">Description ↕</th>
+            <th onclick="setSortColumn('category')">Category ↕</th>
+            <th onclick="setSortColumn('type')">Type ↕</th>
+            <th onclick="setSortColumn('amount')" style="text-align:right;">Amount ↕</th>
+            <th class="admin-only">Actions</th>
+          </tr>
+        </thead>
+        <tbody id="txTableBody"></tbody>
+      </table>
+      <div id="txEmpty" class="empty-state" style="display:none;">
+        <div class="empty-state-icon">🔍</div>
+        <p>No transactions match your filters.</p>
+      </div>
+    </div>
+    <div style="margin-top:12px;font-size:12px;color:var(--text3);" id="txCount2"></div>
+  </div>
+
+  <div class="page" id="page-insights">
+    <div class="grid-3" style="margin-bottom:24px;">
+      <div class="insight-card">
+        <div class="insight-icon" style="background:var(--red-bg);">🔥</div>
+        <div>
+          <div class="insight-title">Highest Spending</div>
+          <div class="insight-value" id="insightHighCat" style="color:var(--red);">—</div>
+          <div class="insight-text" id="insightHighCatText">Your top spending category</div>
+        </div>
+      </div>
+      <div class="insight-card">
+        <div class="insight-icon" style="background:var(--green-bg);">💡</div>
+        <div>
+          <div class="insight-title">Savings Rate</div>
+          <div class="insight-value" id="insightSavRate" style="color:var(--green);">—</div>
+          <div class="insight-text" id="insightSavRateText">of income saved this month</div>
+        </div>
+      </div>
+      <div class="insight-card">
+        <div class="insight-icon" style="background:var(--amber-bg);">📊</div>
+        <div>
+          <div class="insight-title">Avg Daily Spend</div>
+          <div class="insight-value" id="insightDaily" style="color:var(--amber);">—</div>
+          <div class="insight-text">Daily average this month</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid-2" style="margin-bottom:24px;">
+      <div class="card">
+        <div class="card-header"><span class="card-title">Monthly Comparison</span></div>
+        <div id="monthComparison" class="month-bar-group"></div>
+      </div>
+      <div class="card">
+        <div class="card-header"><span class="card-title">Category Breakdown</span></div>
+        <div id="catBreakdown"></div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom:24px;">
+      <div class="card-header"><span class="card-title">Spending Heatmap — Day of Week</span></div>
+      <div id="heatmap" style="display:grid;gap:8px;"></div>
+    </div>
+
+    <div class="grid-3">
+      <div class="card">
+        <div class="card-header"><span class="card-title">Top Insight</span></div>
+        <div style="font-family:'Instrument Serif',serif;font-style:italic;font-size:18px;line-height:1.5;color:var(--text2);" id="topInsight">Loading insights...</div>
+      </div>
+      <div class="card">
+        <div class="card-header"><span class="card-title">Month-over-Month</span></div>
+        <div id="momStats"></div>
+      </div>
+      <div class="card">
+        <div class="card-header"><span class="card-title">Transaction Count</span></div>
+        <div id="txStats"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="page" id="page-budget">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;">
+      <div>
+        <div class="section-title">Budget Tracker</div>
+        <div style="font-size:13px;color:var(--text2);">Monitor your spending against targets</div>
+      </div>
+      <button class="btn btn-primary admin-only" onclick="openBudgetModal()">+ Set Budget</button>
+    </div>
+    <div id="budgetList" class="grid-2"></div>
+  </div>
+</main>
+
+<div class="modal-overlay" id="txModal" style="display:none;" onclick="handleModalClick(event)">
+  <div class="modal">
+    <div class="modal-title" id="modalTitle">Add Transaction</div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Date</label>
+        <input type="date" class="form-input" id="formDate" />
+      </div>
+      <div class="form-group">
+        <label class="form-label">Type</label>
+        <select class="form-input" id="formType" onchange="toggleFormType()">
+          <option value="expense">Expense</option>
+          <option value="income">Income</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Description</label>
+      <input type="text" class="form-input" id="formDesc" placeholder="e.g. Netflix subscription" />
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Amount ($)</label>
+        <input type="number" class="form-input" id="formAmount" placeholder="0.00" min="0" step="0.01" />
+      </div>
+      <div class="form-group">
+        <label class="form-label">Category</label>
+        <select class="form-input" id="formCategory">
+          <option value="Food">Food & Dining</option>
+          <option value="Transport">Transport</option>
+          <option value="Housing">Housing</option>
+          <option value="Entertainment">Entertainment</option>
+          <option value="Shopping">Shopping</option>
+          <option value="Health">Health</option>
+          <option value="Utilities">Utilities</option>
+          <option value="Education">Education</option>
+          <option value="Salary">Salary</option>
+          <option value="Investment">Investment</option>
+          <option value="Other">Other</option>
+        </select>
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-primary" onclick="saveTransaction()">Save Transaction</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="budgetModal" style="display:none;" onclick="handleBudgetModalClick(event)">
+  <div class="modal">
+    <div class="modal-title">Set Budget</div>
+    <div class="form-group">
+      <label class="form-label">Category</label>
+      <select class="form-input" id="budgetCategory">
+        <option value="Food">Food & Dining</option>
+        <option value="Transport">Transport</option>
+        <option value="Housing">Housing</option>
+        <option value="Entertainment">Entertainment</option>
+        <option value="Shopping">Shopping</option>
+        <option value="Health">Health</option>
+        <option value="Utilities">Utilities</option>
+        <option value="Education">Education</option>
+        <option value="Other">Other</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Monthly Budget ($)</label>
+      <input type="number" class="form-input" id="budgetAmount" placeholder="0.00" min="0" />
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeBudgetModal()">Cancel</button>
+      <button class="btn btn-primary" onclick="saveBudget()">Save Budget</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast-container" id="toastContainer"></div>
+
+<script src="app.js"></script>
+</body>
+</html>
